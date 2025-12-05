@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CO₂ Emissions Forecast Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+  </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+
+  <!-- Header -->
+  <header class="bg-white shadow-sm sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
+      <div class="flex items-center gap-3">
+        <div class="bg-blue-600 text-white p-2 rounded-lg">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+        </div>
+        <h1 class="text-xl font-bold text-gray-900">CO₂ Forecast Dashboard</h1>
+      </div>
+      <div class="text-sm text-gray-500">Powered by Flask & ARIMA</div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    
+    <!-- Controls Section -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mb-8">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-end">
+        <div class="md:col-span-5">
+          <label for="countrySelect" class="block text-sm font-medium text-gray-700 mb-2">Select Country / Region</label>
+          <div class="relative">
+            <select id="countrySelect" class="block w-full pl-3 pr-10 py-2.5 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-lg border bg-gray-50 transition-colors hover:bg-white">
+              <option>Loading...</option>
+            </select>
+          </div>
+        </div>
+        
+        <div class="md:col-span-3">
+          <label for="horizon" class="block text-sm font-medium text-gray-700 mb-2">Forecast Horizon (Years)</label>
+          <input id="horizon" type="number" value="10" min="1" max="50" class="block w-full pl-3 pr-3 py-2.5 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-lg border bg-gray-50 transition-colors hover:bg-white">
+        </div>
+
+        <div class="md:col-span-4">
+          <button id="go" class="w-full flex justify-center items-center px-6 py-2.5 border border-transparent text-base font-medium rounded-lg text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all shadow-md hover:shadow-lg active:scale-95">
+            <span id="btnText">Generate Forecast</span>
+            <svg id="btnSpinner" class="animate-spin ml-2 h-5 w-5 text-white hidden" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dashboard Content (Hidden initially) -->
+    <div id="dashboardContent" class="hidden space-y-8">
+      
+      <!-- Top Stats Cards -->
+      <div id="summaryStats" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <!-- Injected via JS -->
+      </div>
+
+      <!-- Main Chart -->
+      <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+        <div class="flex justify-between items-center mb-6">
+          <h3 class="text-lg font-semibold text-gray-900">Historical Data & Forecast</h3>
+          <span id="bestModelBadge" class="px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800 hidden">
+            Best Model: <span id="bestModelName"></span>
+          </span>
+        </div>
+        <div class="relative h-96 w-full">
+          <canvas id="forecastChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Metrics & Secondary Plots Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        
+        <!-- Model Metrics Table -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 flex flex-col">
+          <h3 class="text-lg font-semibold text-gray-900 mb-4">Model Performance Metrics</h3>
+          <div class="overflow-x-auto flex-grow">
+            <table class="min-w-full divide-y divide-gray-200">
+              <thead class="bg-gray-50">
+                <tr>
+                  <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Model</th>
+                  <th scope="col" class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">MAE</th>
+                  <th scope="col" class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">RMSE</th>
+                  <th scope="col" class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">MAPE (%)</th>
+                </tr>
+              </thead>
+              <tbody id="metricsTableBody" class="bg-white divide-y divide-gray-200">
+                <!-- Rows injected via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- ACF/PACF Plot -->
+        <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 flex flex-col">
+          <h3 class="text-lg font-semibold text-gray-900 mb-4">Autocorrelation Analysis</h3>
+          <div class="flex-grow flex items-center justify-center bg-gray-50 rounded-lg border border-dashed border-gray-200 p-4">
+            <img id="acfPlot" class="max-w-full max-h-80 object-contain" src="" alt="ACF/PACF Analysis" />
+            <div id="acfPlaceholder" class="text-gray-400 text-sm">Select a country to view analysis</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dataset Overview -->
+      <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+        <h3 class="text-lg font-semibold text-gray-900 mb-4">Global Dataset Insights</h3>
+        <div id="datasetSummary" class="text-sm text-gray-600">
+          <!-- Injected via JS -->
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <footer class="bg-white border-t border-gray-200 mt-12">
+    <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
+      <p class="text-center text-sm text-gray-400">&copy; 2025 CO₂ Emissions Analytics. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <script src="/static/main.js"></script>
+</body>
+</html>

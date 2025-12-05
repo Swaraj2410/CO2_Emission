@@ -1,0 +1,9 @@
+flask
+pandas
+numpy
+pmdarima
+statsmodels
+scikit-learn
+plotly
+seaborn
+matplotlib
